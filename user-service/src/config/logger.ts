@@ -1,4 +1,3 @@
-
 import { createLogger, format, transports } from "winston";
 import { ENV } from "./env.js";
 
@@ -29,7 +28,7 @@ const logger = createLogger({
   format: combine(
     errors({ stack: true }),
     timestamp({ format: "YYYY-MM-DD HH:mm:ss.SSS" }),
-    logFormat
+    logFormat,
   ),
   defaultMeta: {
     service: process.env.SERVICE_NAME || "irctc-backend",

@@ -1,11 +1,16 @@
-import type { Request, Response, NextFunction } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 
-const AsyncHandler = (fn: any) => {
-  return async function (req: Request, res: Response, next: NextFunction) {
+const AsyncHandler = (
+  fn: (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => unknown | Promise<unknown>,
+): RequestHandler => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await fn(req, res, next);
-      return result;
-    } catch (error: any) {
+      await fn(req, res, next);
+    } catch (error: unknown) {
       next(error);
     }
   };

@@ -41,13 +41,8 @@ const requestLogger = typedMorgan(
   {
     stream: {
       write: (message) => {
-        const {
-          method,
-          route,
-          statusCode,
-          responseMessage,
-          responseTime,
-        } = JSON.parse(message);
+        const { method, route, statusCode, responseMessage, responseTime } =
+          JSON.parse(message);
 
         logger.info(responseMessage || "Request completed", {
           method,
