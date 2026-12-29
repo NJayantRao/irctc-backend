@@ -10,4 +10,5 @@ export const ENV = {
   DATABASE_URL:
     process.env.DATABASE_URL ||
     "postgresql://admin:admin@localhost:5432/irctc-db",
+  REDIS_URL: process.env.REDIS_URL || "redis://localhost:6379",
 };

@@ -1,9 +1,24 @@
 import app from "./app.js";
 import { ENV } from "./config/env.js";
 import logger from "./config/logger.js";
+import { connectToRedis } from "./config/redis.js";
+import { connectToDb } from "./db/db.js";
 
-const PORT = process.env.PORT;
+const startServer = async (): Promise<void> => {
+  await connectToDb();
+  logger.info("Connected to PostgreSQL");
 
-app.listen(PORT, () => {
-  logger.info(`${ENV.SERVICE_NAME} Server is running on port ${PORT}`);
+  await connectToRedis();
+  logger.info("Connected to Redis");
+
+  app.listen(ENV.PORT, () => {
+    logger.info(`${ENV.SERVICE_NAME} Server is running on port ${ENV.PORT}`);
+  });
+};
+
+startServer().catch((error: unknown) => {
+  const details =
+    error instanceof Error ? (error.stack ?? error.message) : String(error);
+  logger.error(`Server startup failed: ${details}`);
+  process.exitCode = 1;
 });
