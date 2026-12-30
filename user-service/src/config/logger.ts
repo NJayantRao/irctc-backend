@@ -1,4 +1,3 @@
-
 import { createLogger, format, transports } from "winston";
 import { ENV } from "./env.js";
 
@@ -14,6 +13,7 @@ const logFormat = printf((info) => {
     route,
     statusCode,
     responseTime,
+    stack,
   } = info;
 
   const httpMetadata =
@@ -21,7 +21,9 @@ const logFormat = printf((info) => {
       ? ` [${method}] [${route}] [${statusCode}] [${responseTime}]`
       : "";
 
-  return `[${timestamp}] [${service}]${httpMetadata} ${level}: ${message}`;
+  const stackTrace = typeof stack === "string" ? `\n${stack}` : "";
+
+  return `[${timestamp}] [${service}]${httpMetadata} ${level}: ${message}${stackTrace}`;
 });
 
 const logger = createLogger({

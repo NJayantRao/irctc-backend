@@ -6,7 +6,10 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "dev": "tsx --watch src/server.ts"
+    "dev": "tsx --watch src/server.ts",
+    "format": "prettier --write .",
+    "migrate": "pnpm exec drizzle-kit push",
+    "studio": "pnpm exec drizzle-kit studio"
   },
   "keywords": [],
   "author": "",
@@ -21,24 +24,34 @@
   "packageManager": "pnpm@12.31.0",
   "type": "module",
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "0.31.11",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "drizzle-orm": "0.45.4",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "mailgen": "^2.0.38",
     "morgan": "^1.12.1",
     "pg": "^8.23.1",
-    "winston": "^3.19.0"
+    "resend": "^6.51.2",
+    "winston": "^3.19.0",
+    "zod": "^4.6.7"
   }
 }

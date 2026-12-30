@@ -13,6 +13,7 @@ const errorMiddleware: ErrorRequestHandler = (err, req, res, _next) => {
     route: req.path,
     statusCode,
     error: err.message,
+    stack: err instanceof Error ? err.stack : undefined,
   });
 
   res.status(statusCode).json({

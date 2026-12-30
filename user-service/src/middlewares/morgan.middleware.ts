@@ -13,7 +13,7 @@ type MorganTokens = {
   status: (req: MorganRequest, res: MorganResponse) => string | undefined;
   "response-time": (
     req: MorganRequest,
-    res: MorganResponse,
+    res: MorganResponse
   ) => string | undefined;
 };
 
@@ -21,9 +21,9 @@ type MorganMiddlewareFactory = (
   format: (
     tokens: MorganTokens,
     req: MorganRequest,
-    res: MorganResponse,
+    res: MorganResponse
   ) => string,
-  options: { stream: { write: (message: string) => void } },
+  options: { stream: { write: (message: string) => void } }
 ) => RequestHandler;
 
 const typedMorgan = morgan as unknown as MorganMiddlewareFactory;
@@ -41,13 +41,8 @@ const requestLogger = typedMorgan(
   {
     stream: {
       write: (message) => {
-        const {
-          method,
-          route,
-          statusCode,
-          responseMessage,
-          responseTime,
-        } = JSON.parse(message);
+        const { method, route, statusCode, responseMessage, responseTime } =
+          JSON.parse(message);
 
         logger.info(responseMessage || "Request completed", {
           method,
@@ -58,7 +53,7 @@ const requestLogger = typedMorgan(
         });
       },
     },
-  },
+  }
 );
 
 const morganMiddleware: RequestHandler = (req, res, next) => {
