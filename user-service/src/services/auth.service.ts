@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { comparePassword, hashPassword } from "../config/bcrypt.js";
+import { publishOtpEmail } from "../config/kafka.js";
 import logger from "../config/logger.js";
 import redis from "../config/redis.js";
-import { sendEmail } from "../config/resend.js";
 import { buildForgotPasswordEmail, buildSignupOtpEmail } from "../emails/auth.emails.js";
 import {
   createUser,
@@ -190,7 +190,7 @@ const dispatchOtp = async (email: string, firstName: string): Promise<void> => {
     );
 
     const { subject, html, text } = buildSignupOtpEmail({ firstName, otp });
-    await sendEmail({ to: email, subject, html, text });
+    await publishOtpEmail({ to: email, subject, html, text });
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -551,7 +551,7 @@ const dispatchPasswordResetOtp = async (
     );
 
     const { subject, html, text } = buildForgotPasswordEmail({ firstName, otp });
-    await sendEmail({ to: email, subject, html, text });
+    await publishOtpEmail({ to: email, subject, html, text });
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;

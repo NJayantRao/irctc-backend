@@ -1,5 +1,6 @@
 import app from "./app.js";
 import { ENV } from "./config/env.js";
+import { connectToKafka } from "./config/kafka.js";
 import logger from "./config/logger.js";
 import { connectToRedis } from "./config/redis.js";
 import { connectToDb } from "./db/db.js";
@@ -10,6 +11,9 @@ const startServer = async (): Promise<void> => {
 
   await connectToRedis();
   logger.info("Connected to Redis");
+
+  await connectToKafka();
+  logger.info("Connected to Kafka");
 
   app.listen(ENV.PORT, () => {
     logger.info(`${ENV.SERVICE_NAME} Server is running on port ${ENV.PORT}`);
