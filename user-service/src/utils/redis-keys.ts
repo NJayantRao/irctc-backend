@@ -17,3 +17,12 @@ export const otpHourlyLimitKey = (email: string): string =>
   `otp:limit:{user:${normalizeEmail(email)}}`;
 
 export const rateLimitKey = (ip: string): string => `rate-limit:${ip}`;
+
+export const refreshSessionKey = (userId: string): string =>
+  `refresh-session:${userId}`;
+
+export const accessTokenBlacklistKey = (tokenId: string): string =>
+  `blacklist:access:${tokenId}`;
+
+export const refreshTokenBlacklistKey = (tokenId: string): string =>
+  `blacklist:refresh:${tokenId}`;

@@ -7,7 +7,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx --watch src/server.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "migrate": "pnpm exec drizzle-kit push",
+    "studio": "pnpm exec drizzle-kit studio"
   },
   "keywords": [],
   "author": "",

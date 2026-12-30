@@ -20,8 +20,8 @@ const rateLimiter: RequestHandler = AsyncHandler(async (req, _res, next) => {
     next(
       new TooManyRequestsError(
         "Too many requests. Please try again later.",
-        "RATE_LIMIT_EXCEEDED",
-      ),
+        "RATE_LIMIT_EXCEEDED"
+      )
     );
     return;
   }

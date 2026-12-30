@@ -13,6 +13,7 @@ const logFormat = printf((info) => {
     route,
     statusCode,
     responseTime,
+    stack,
   } = info;
 
   const httpMetadata =
@@ -20,7 +21,9 @@ const logFormat = printf((info) => {
       ? ` [${method}] [${route}] [${statusCode}] [${responseTime}]`
       : "";
 
-  return `[${timestamp}] [${service}]${httpMetadata} ${level}: ${message}`;
+  const stackTrace = typeof stack === "string" ? `\n${stack}` : "";
+
+  return `[${timestamp}] [${service}]${httpMetadata} ${level}: ${message}${stackTrace}`;
 });
 
 const logger = createLogger({
@@ -28,7 +31,7 @@ const logger = createLogger({
   format: combine(
     errors({ stack: true }),
     timestamp({ format: "YYYY-MM-DD HH:mm:ss.SSS" }),
-    logFormat,
+    logFormat
   ),
   defaultMeta: {
     service: process.env.SERVICE_NAME || "irctc-backend",

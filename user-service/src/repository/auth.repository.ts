@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import db from "../db/db.js";
 import { usersTable } from "../db/schema.js";
 import { ConflictError } from "../utils/api-error.js";
@@ -26,6 +26,15 @@ const safeColumns = {
   isVerified: usersTable.isVerified,
 };
 
+const safeColumnsWithPassword = {
+  ...safeColumns,
+  password: usersTable.password,
+};
+
+export interface UserAuthRecord extends UserRecord {
+  password: string;
+}
+
 const isUniqueViolation = (error: unknown): boolean =>
   typeof error === "object" &&
   error !== null &&
@@ -33,12 +42,34 @@ const isUniqueViolation = (error: unknown): boolean =>
   error.code === "23505";
 
 export const findUserByEmail = async (
-  email: string,
+  email: string
 ): Promise<UserRecord | null> => {
   const rows = await db
     .select(safeColumns)
     .from(usersTable)
     .where(eq(usersTable.email, email))
+    .limit(1);
+
+  return rows[0] ?? null;
+};
+
+export const findUserByEmailForAuth = async (
+  email: string
+): Promise<UserAuthRecord | null> => {
+  const rows = await db
+    .select(safeColumnsWithPassword)
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  return rows[0] ?? null;
+};
+
+export const findUserById = async (id: string): Promise<UserRecord | null> => {
+  const rows = await db
+    .select(safeColumns)
+    .from(usersTable)
+    .where(eq(usersTable.id, id))
     .limit(1);
 
   return rows[0] ?? null;
@@ -65,11 +96,24 @@ export const createUser = async (data: CreateUserData): Promise<UserRecord> => {
     if (isUniqueViolation(error)) {
       throw new ConflictError(
         "An account with this email already exists.",
-        "EMAIL_ALREADY_EXISTS",
+        "EMAIL_ALREADY_EXISTS"
       );
     }
     throw error;
   }
+};
+
+// Only updates unverified rows so a verified OTP cannot be reused concurrently.
+export const markUserEmailVerified = async (
+  id: string
+): Promise<UserRecord | null> => {
+  const rows = await db
+    .update(usersTable)
+    .set({ isVerified: true })
+    .where(and(eq(usersTable.id, id), eq(usersTable.isVerified, false)))
+    .returning(safeColumns);
+
+  return rows[0] ?? null;
 };
 
 export const deleteUserById = async (id: string): Promise<void> => {

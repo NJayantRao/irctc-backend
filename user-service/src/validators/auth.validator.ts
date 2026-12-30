@@ -49,6 +49,26 @@ export const sendOtpSchema = z.object({
 
 export type SendOtpInput = z.infer<typeof sendOtpSchema>;
 
+export const verifyOtpSchema = z.object({
+  email: emailSchema,
+  otp: z
+    .string({ error: "OTP is required" })
+    .trim()
+    .regex(/^\d{6}$/, "OTP must contain exactly 6 numeric digits"),
+});
+
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z
+    .string({ error: "Password is required" })
+    .min(1, "Password is required")
+    .max(72, "Password must be at most 72 characters long"),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
 const formatZodError = (error: z.ZodError): string => {
   const issue = error.issues[0];
   const path = issue?.path.join(".");
@@ -67,6 +87,22 @@ export const parseSignupInput = (input: unknown): SignupInput => {
 
 export const parseSendOtpInput = (input: unknown): SendOtpInput => {
   const result = sendOtpSchema.safeParse(input);
+  if (!result.success) {
+    throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
+  }
+  return result.data;
+};
+
+export const parseVerifyOtpInput = (input: unknown): VerifyOtpInput => {
+  const result = verifyOtpSchema.safeParse(input);
+  if (!result.success) {
+    throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
+  }
+  return result.data;
+};
+
+export const parseLoginInput = (input: unknown): LoginInput => {
+  const result = loginSchema.safeParse(input);
   if (!result.success) {
     throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
   }

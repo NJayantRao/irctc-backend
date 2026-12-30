@@ -4,8 +4,8 @@ const AsyncHandler = (
   fn: (
     req: Request,
     res: Response,
-    next: NextFunction,
-  ) => unknown | Promise<unknown>,
+    next: NextFunction
+  ) => unknown | Promise<unknown>
 ): RequestHandler => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {

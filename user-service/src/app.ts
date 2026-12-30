@@ -9,7 +9,6 @@ import errorMiddleware from "./middlewares/error-handler.middleware.js";
 import morganMiddleware from "./middlewares/morgan.middleware.js";
 import { ENV } from "./config/env.js";
 import authRouter from "./routes/auth.routes.js";
-import { rateLimiter } from "./middlewares/rate-limiter.middleware.js";
 
 const app: Express = express();
 
@@ -26,7 +25,7 @@ app.get(
     return res
       .status(200)
       .json(new ApiResponse(200, "Welcome to the IRCTC Backend API!"));
-  }),
+  })
 );
 
 app.get(
@@ -35,10 +34,10 @@ app.get(
     return res
       .status(200)
       .json(new ApiResponse(200, `${ENV.SERVICE_NAME} Service is healthy!`));
-  }),
+  })
 );
 
-app.use("/api/v1", rateLimiter, authRouter);
+app.use("/api/v1", authRouter);
 
 app.use(errorMiddleware);
 

@@ -22,7 +22,7 @@ export const sendEmail = async ({
     logger.error("Email delivery failed: RESEND_API_KEY is not configured");
     throw new ServiceUnavailableError(
       "Unable to send verification email right now. Please try again later.",
-      "EMAIL_DELIVERY_UNAVAILABLE",
+      "EMAIL_DELIVERY_UNAVAILABLE"
     );
   }
 
@@ -38,7 +38,7 @@ export const sendEmail = async ({
     logger.error(`Email delivery failed: ${error.message}`);
     throw new ServiceUnavailableError(
       "Unable to send verification email right now. Please try again later.",
-      "EMAIL_DELIVERY_FAILED",
+      "EMAIL_DELIVERY_FAILED"
     );
   }
 };
