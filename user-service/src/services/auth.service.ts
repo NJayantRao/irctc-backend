@@ -3,7 +3,7 @@ import { comparePassword, hashPassword } from "../config/bcrypt.js";
 import logger from "../config/logger.js";
 import redis from "../config/redis.js";
 import { sendEmail } from "../config/resend.js";
-import { buildSignupOtpEmail } from "../emails/auth.emails.js";
+import { buildForgotPasswordEmail, buildSignupOtpEmail } from "../emails/auth.emails.js";
 import {
   createUser,
   deleteUserById,
@@ -11,6 +11,7 @@ import {
   findUserByEmailForAuth,
   findUserById,
   markUserEmailVerified,
+  updateUserPasswordById,
   type UserRecord,
 } from "../repository/auth.repository.js";
 import ApiError, {
@@ -28,13 +29,22 @@ import {
   OTP_MAX_REQUESTS_PER_HOUR,
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_TTL_SECONDS,
+  PASSWORD_RESET_OTP_COOLDOWN_SECONDS,
+  PASSWORD_RESET_OTP_HOURLY_LIMIT_TTL_SECONDS,
+  PASSWORD_RESET_OTP_MAX_REQUESTS_PER_HOUR,
+  PASSWORD_RESET_OTP_TTL_SECONDS,
   otpCooldownKey,
   otpHourlyLimitKey,
   otpKey,
+  passwordResetOtpCooldownKey,
+  passwordResetOtpHourlyLimitKey,
+  passwordResetOtpKey,
   refreshSessionKey,
 } from "../utils/redis-keys.js";
 import {
+  parseForgotPasswordInput,
   parseLoginInput,
+  parseResetPasswordInput,
   parseSendOtpInput,
   parseSignupInput,
   parseVerifyOtpInput,
@@ -492,4 +502,200 @@ export const logout = async (
   await withRedisFailureHandling(() => redis.del(refreshSessionKey(authenticatedUserId)));
 
   return { loggedOut: true };
+};
+
+export interface ForgotPasswordResult {
+  requested: boolean;
+}
+
+export interface ResetPasswordResult {
+  reset: boolean;
+}
+
+const consumePasswordResetOtpQuota = async (email: string): Promise<void> => {
+  const key = passwordResetOtpHourlyLimitKey(email);
+
+  await withRedisFailureHandling(async () => {
+    const requests = await redis.incr(key);
+    await redis.expire(key, PASSWORD_RESET_OTP_HOURLY_LIMIT_TTL_SECONDS, "NX");
+    if (requests > PASSWORD_RESET_OTP_MAX_REQUESTS_PER_HOUR) {
+      throw new TooManyRequestsError(
+        "Too many password reset requests. Please try again later.",
+        "PASSWORD_RESET_LIMIT_EXCEEDED",
+      );
+    }
+  });
+};
+
+const releasePasswordResetOtpCooldown = async (email: string): Promise<void> => {
+  await withRedisFailureHandling(async () => {
+    await redis.del(passwordResetOtpCooldownKey(email));
+  });
+};
+
+const dispatchPasswordResetOtp = async (
+  email: string,
+  firstName: string,
+): Promise<void> => {
+  const otp = generateOtp();
+
+  try {
+    const hashedOtp = await hashPassword(otp);
+    await withRedisFailureHandling(() =>
+      redis.set(
+        passwordResetOtpKey(email),
+        hashedOtp,
+        "EX",
+        PASSWORD_RESET_OTP_TTL_SECONDS,
+      ),
+    );
+
+    const { subject, html, text } = buildForgotPasswordEmail({ firstName, otp });
+    await sendEmail({ to: email, subject, html, text });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    logger.error(`Failed to dispatch password reset OTP: ${describeError(error)}`, {
+      stack: getErrorStack(error),
+    });
+    throw new ServiceUnavailableError(
+      "Unable to send password reset email right now. Please try again later.",
+      "PASSWORD_RESET_OTP_DISPATCH_FAILED",
+    );
+  }
+};
+
+export const forgotPassword = async (
+  rawInput: unknown,
+): Promise<ForgotPasswordResult> => {
+  const input = parseForgotPasswordInput(rawInput);
+  const email = normalizeEmail(input.email);
+  let cooldownAcquired = false;
+
+  try {
+    const acquired = await withRedisFailureHandling(() =>
+      redis.set(
+        passwordResetOtpCooldownKey(email),
+        "1",
+        "EX",
+        PASSWORD_RESET_OTP_COOLDOWN_SECONDS,
+        "NX",
+      ),
+    );
+    cooldownAcquired = acquired === "OK";
+
+    if (!cooldownAcquired) {
+      throw new TooManyRequestsError(
+        "Please wait before requesting another password reset OTP.",
+        "PASSWORD_RESET_COOLDOWN",
+      );
+    }
+
+    await consumePasswordResetOtpQuota(email);
+
+    const user = await findUserByEmail(email);
+    // Generic response to avoid account enumeration.
+    if (!user || !user.isVerified) {
+      await releasePasswordResetOtpCooldown(email);
+      return { requested: true };
+    }
+
+    await dispatchPasswordResetOtp(email, user.firstName);
+    return { requested: true };
+  } catch (error) {
+    if (
+      cooldownAcquired &&
+      !(error instanceof TooManyRequestsError) &&
+      !(error instanceof ServiceUnavailableError)
+    ) {
+      await releasePasswordResetOtpCooldown(email).catch(() => undefined);
+    }
+    throw error;
+  }
+};
+
+export const resetPassword = async (
+  rawInput: unknown,
+): Promise<ResetPasswordResult> => {
+  const input = parseResetPasswordInput(rawInput);
+  const email = normalizeEmail(input.email);
+
+  const storedOtpHash = await withRedisFailureHandling(() =>
+    redis.get(passwordResetOtpKey(email)),
+  );
+
+  if (!storedOtpHash) {
+    throw new BadRequestError(
+      "OTP has expired or is invalid. Please request a new password reset OTP.",
+      "PASSWORD_RESET_OTP_EXPIRED_OR_INVALID",
+    );
+  }
+
+  // OTPs are hashed before storage; bcrypt hashes are non-deterministic.
+  const isOtpValid = await comparePassword(input.otp, storedOtpHash);
+  if (!isOtpValid) {
+    // Do not delete the stored OTP on an incorrect attempt.
+    throw new BadRequestError("Invalid OTP.", "PASSWORD_RESET_OTP_INVALID");
+  }
+
+  // Atomically claim OTP so it cannot be reused concurrently.
+  const claimedOtpHash = await withRedisFailureHandling(() =>
+    redis.getdel(passwordResetOtpKey(email)),
+  );
+  if (!claimedOtpHash) {
+    throw new BadRequestError(
+      "OTP has expired or is invalid. Please request a new password reset OTP.",
+      "PASSWORD_RESET_OTP_EXPIRED_OR_INVALID",
+    );
+  }
+
+  const user = await findUserByEmailForAuth(email);
+  if (!user || !user.isVerified) {
+    throw new BadRequestError(
+      "OTP has expired or is invalid. Please request a new password reset OTP.",
+      "PASSWORD_RESET_OTP_EXPIRED_OR_INVALID",
+    );
+  }
+
+  try {
+    const passwordHash = await hashPassword(input.password);
+    const updatedUser = await updateUserPasswordById(user.id, passwordHash);
+    if (!updatedUser) {
+      throw new NotFoundError("Account not found.", "USER_NOT_FOUND");
+    }
+
+    await withRedisFailureHandling(async () => {
+      await redis.del(
+        passwordResetOtpKey(email),
+        passwordResetOtpCooldownKey(email),
+        refreshSessionKey(user.id),
+      );
+    }).catch((error: unknown) => {
+      // Password is already updated; log cleanup failure without failing response.
+      logger.error(
+        `Failed to clear auth state after password reset: ${describeError(error)}`,
+        { stack: getErrorStack(error) },
+      );
+    });
+
+    return { reset: true };
+  } catch (error) {
+    // Best-effort restore so the user can retry if password update failed.
+    await withRedisFailureHandling(() =>
+      redis.set(
+        passwordResetOtpKey(email),
+        claimedOtpHash,
+        "EX",
+        PASSWORD_RESET_OTP_TTL_SECONDS,
+        "NX",
+      ),
+    ).catch((restoreError: unknown) => {
+      logger.error(
+        `Failed to restore password reset OTP after error: ${describeError(restoreError)}`,
+        { stack: getErrorStack(restoreError) },
+      );
+    });
+    throw error;
+  }
 };

@@ -1,8 +1,10 @@
 import type { Request, Response } from "express";
 import {
+  forgotPassword,
   login,
   logout,
   refreshTokens,
+  resetPassword,
   sendOtp,
   signup,
   verifyOtp,
@@ -105,4 +107,33 @@ export const logoutController = async (
   clearAuthCookies(res);
 
   res.status(200).json(new ApiResponse(200, "Logout successful."));
+};
+
+export const forgotPasswordController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  await forgotPassword(req.body);
+
+  res.status(200).json(
+    new ApiResponse(
+      200,
+      "If an account exists for this email, a password reset OTP has been sent.",
+    ),
+  );
+};
+
+export const resetPasswordController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  await resetPassword(req.body);
+  clearAuthCookies(res);
+
+  res.status(200).json(
+    new ApiResponse(
+      200,
+      "Password reset successful. Please log in with your new password.",
+    ),
+  );
 };

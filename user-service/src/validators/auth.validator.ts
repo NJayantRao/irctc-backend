@@ -69,6 +69,31 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    email: emailSchema,
+    otp: z
+      .string({ error: "OTP is required" })
+      .trim()
+      .regex(/^\d{6}$/, "OTP must contain exactly 6 numeric digits"),
+    password: passwordSchema,
+    confirmPassword: z
+      .string({ error: "Confirm password is required" })
+      .min(1, "Confirm password is required"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 const formatZodError = (error: z.ZodError): string => {
   const issue = error.issues[0];
   const path = issue?.path.join(".");
@@ -103,6 +128,24 @@ export const parseVerifyOtpInput = (input: unknown): VerifyOtpInput => {
 
 export const parseLoginInput = (input: unknown): LoginInput => {
   const result = loginSchema.safeParse(input);
+  if (!result.success) {
+    throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
+  }
+  return result.data;
+};
+
+export const parseForgotPasswordInput = (
+  input: unknown,
+): ForgotPasswordInput => {
+  const result = forgotPasswordSchema.safeParse(input);
+  if (!result.success) {
+    throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
+  }
+  return result.data;
+};
+
+export const parseResetPasswordInput = (input: unknown): ResetPasswordInput => {
+  const result = resetPasswordSchema.safeParse(input);
   if (!result.success) {
     throw new ValidationError(formatZodError(result.error), "VALIDATION_ERROR");
   }

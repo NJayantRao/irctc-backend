@@ -1,8 +1,10 @@
 import { Router } from "express";
 import {
+  forgotPasswordController,
   loginController,
   logoutController,
   refreshTokenController,
+  resetPasswordController,
   sendOtpController,
   signupController,
   verifyOtpController,
@@ -23,5 +25,7 @@ authRouter.post(
   AsyncHandler(refreshTokenController),
 );
 authRouter.post("/logout", rateLimiter, authMiddleware, AsyncHandler(logoutController));
+authRouter.post("/forgot-password", rateLimiter, AsyncHandler(forgotPasswordController));
+authRouter.post("/reset-password", rateLimiter, AsyncHandler(resetPasswordController));
 
 export default authRouter;

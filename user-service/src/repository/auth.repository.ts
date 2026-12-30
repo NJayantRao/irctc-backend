@@ -116,6 +116,19 @@ export const markUserEmailVerified = async (
   return rows[0] ?? null;
 };
 
+export const updateUserPasswordById = async (
+  id: string,
+  passwordHash: string,
+): Promise<UserRecord | null> => {
+  const rows = await db
+    .update(usersTable)
+    .set({ password: passwordHash })
+    .where(eq(usersTable.id, id))
+    .returning(safeColumns);
+
+  return rows[0] ?? null;
+};
+
 export const deleteUserById = async (id: string): Promise<void> => {
   await db.delete(usersTable).where(eq(usersTable.id, id));
 };
