@@ -11,6 +11,9 @@ export const ENV = {
     process.env.DATABASE_URL ||
     "postgresql://admin:admin@localhost:5432/irctc-db",
   REDIS_URL: process.env.REDIS_URL || "redis://localhost:6379",
+  KAFKA_BROKERS: (process.env.KAFKA_BROKERS || "localhost:9092")
+    .split(",")
+    .map((broker) => broker.trim()),
   RESEND_API_KEY: process.env.RESEND_API_KEY!,
   EMAIL_FROM: process.env.EMAIL_FROM || "IRCTC <onboarding@resend.dev>",
   ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET!,
