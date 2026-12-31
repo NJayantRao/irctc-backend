@@ -1,6 +1,5 @@
 import {
   boolean,
-  date,
   pgTable,
   timestamp,
   uuid,

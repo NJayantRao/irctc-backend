@@ -9,6 +9,8 @@ import errorMiddleware from "./middlewares/error-handler.middleware.js";
 import morganMiddleware from "./middlewares/morgan.middleware.js";
 import { ENV } from "./config/env.js";
 import authRouter from "./routes/auth.routes.js";
+import userRouter from "./routes/user.routes.js";
+import { authMiddleware } from "./middlewares/auth.middleware.js";
 
 const app: Express = express();
 
@@ -38,6 +40,7 @@ app.get(
 );
 
 app.use("/api/v1", authRouter);
+app.use("/api/v1/users", authMiddleware, userRouter);
 
 app.use(errorMiddleware);
 
